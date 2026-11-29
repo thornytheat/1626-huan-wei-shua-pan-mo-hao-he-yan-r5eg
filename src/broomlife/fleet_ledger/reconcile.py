@@ -9,7 +9,9 @@ from math import isfinite
 from .contracts import AccountingError
 
 
-VALID_STATUS = frozenset({"allocated", "deferred", "held", "manual", "monitor"})
+VALID_STATUS = frozenset(
+    {"allocated", "deferred", "held", "manual", "monitor", "condition"}
+)
 
 
 def canonical(value):
@@ -35,7 +37,10 @@ def verify(plan):
             raise AccountingError("一笔单据被分派两次")
         if entry.status not in VALID_STATUS:
             raise AccountingError("存在尚未归类的单据")
-        if entry.units < 1 or not isfinite(entry.estimate):
+        if entry.status == "condition":
+            if entry.units != 0 or entry.condition is None:
+                raise AccountingError("继续出勤的刷盘不能占用工位")
+        elif entry.units < 1 or not isfinite(entry.estimate):
             raise AccountingError("资源需求或估计结果异常")
         ids.add(entry.case_id)
     for entry in allocated:
@@ -63,11 +68,25 @@ def export_table(body):
         "status",
         "reason",
         "source",
+        "condition",
         "next_step",
     )
     writer = csv.DictWriter(rows, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(body["decisions"])
+    for decision in body["decisions"]:
+        row = dict(decision)
+        if row.get("condition") is not None:
+            # CSV 里把工况写成可读文本，避免直接落成 Python 字典字面量。
+            condition = row["condition"]
+            row["condition"] = " ".join(
+                [
+                    f"转速 {condition['rpm']:g} rpm",
+                    f"压力 {condition['downforce']:g} N",
+                    f"实测支持 {condition['support']} 笔",
+                    f"预计磨耗 {condition['projected_estimate']:.2f} mm",
+                ]
+            )
+        writer.writerow(row)
     return rows.getvalue()
 
 

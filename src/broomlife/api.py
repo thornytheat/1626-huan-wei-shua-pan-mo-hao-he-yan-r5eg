@@ -27,6 +27,7 @@ SECTIONS = {
     "route_holdout": "replay",
     "road_mix": "shift",
     "spare_recheck": "resources",
+    "duty_condition": "condition",
 }
 Capacity = Annotated[int, Query(ge=0, le=100)]
 Snapshot = Annotated[int, Query(ge=70, le=36_500)]

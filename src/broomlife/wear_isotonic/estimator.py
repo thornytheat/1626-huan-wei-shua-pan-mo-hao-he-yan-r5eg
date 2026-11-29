@@ -2,10 +2,11 @@ from bisect import bisect_left
 from itertools import groupby
 from math import fsum
 
+from ..sweep_duty.domain import combined_load
+
 
 def _load(signal):
-    duty, pressure, sand, coarse = signal.vector
-    return duty + max(0.0, 0.16 * pressure + 0.10 * sand + 0.04 * coarse)
+    return combined_load(signal.vector)
 
 
 def pool_violations(loads):

@@ -11,6 +11,17 @@ from .domain import default_fills, domain_factors, robust_scale, usable_report
 MIN_GROUP = 14
 
 
+def frozen_history(observations: tuple[Observation, ...], cutoff: int) -> list:
+    """训练冻结前已入账且未超回执窗口的测量，供拟合与换工况支持共用。"""
+    return [
+        item
+        for item in observations
+        if item.day < cutoff
+        and item.arrived < cutoff
+        and item.arrived <= item.day + REPORT_LAG
+    ]
+
+
 def make_scale(rows: list[Observation], backup: dict[str, float]) -> Scale:
     fills = {}
     for field in FIELD_BOUNDS:
@@ -32,13 +43,7 @@ def make_scale(rows: list[Observation], backup: dict[str, float]) -> Scale:
 
 def learn_bank(observations: tuple[Observation, ...], cutoff: int) -> FeatureBank:
     # 拟合统计量使用决定时已见且训练冻结前到达的测量。
-    history = [
-        item
-        for item in observations
-        if item.day < cutoff
-        and item.arrived < cutoff
-        and item.arrived <= item.day + REPORT_LAG
-    ]
+    history = frozen_history(observations, cutoff)
     by_group = defaultdict(list)
     for item in history:
         by_group[item.group].append(item)

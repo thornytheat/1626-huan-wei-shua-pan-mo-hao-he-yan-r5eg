@@ -18,6 +18,7 @@ class Request:
     reason: str
     details: tuple[str, ...]
     next_step: str
+    condition: dict | None = None
 
 
 @dataclass(frozen=True)

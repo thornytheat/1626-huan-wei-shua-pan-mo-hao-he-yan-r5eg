@@ -235,3 +235,57 @@ def test_peer_review_evidence_scoped_to_the_matching_group(report):
         review = evidence["operating_context"]
         if review["decision"] and review["decision"] in evidence["trust_reasons"]:
             assert evidence["used_source"] == "incumbent"
+
+
+def test_condition_brushes_continue_duty_without_workstation(report):
+    body = report.body
+    continuing = [row for row in body["decisions"] if row["status"] == "condition"]
+    assert continuing, "样本应有可换工况继续出勤的刷盘"
+    scheduled = {ticket["id"] for lane in body["schedule"] for ticket in lane["tickets"]}
+    allocated_units = sum(
+        row["units"] for row in body["decisions"] if row["status"] == "allocated"
+    )
+    assert not scheduled & {row["case_id"] for row in continuing}
+    assert allocated_units == body["summary"]["used"]
+    for row in continuing:
+        assert row["units"] == 0
+        condition = row["condition"]
+        assert condition["rpm"] >= condition["floor_rpm"]
+        assert condition["downforce"] >= condition["floor_downforce"]
+        assert condition["projected_estimate"] < condition["line"]
+        assert condition["support"] >= 1
+
+
+def test_condition_evidence_records_adopted_duty(report):
+    body = report.body
+    continuing = [row for row in body["decisions"] if row["status"] == "condition"]
+    for row in continuing:
+        evidence = body["row_evidence"][row["case_id"]]["condition_change"]
+        assert evidence["applied"]
+        assert evidence["chosen"]["rpm"] == row["condition"]["rpm"]
+        assert evidence["chosen"]["downforce"] == row["condition"]["downforce"]
+        # 换工况只动计划工时内的新增磨耗，当前估计保持训练回读值。
+        assert row["estimate"] == pytest.approx(evidence["current_estimate"], abs=1e-6)
+        assert evidence["projected_estimate"] >= evidence["wear_line_mm"] - 0.005
+        assert evidence["projected_after"] < evidence["wear_line_mm"] - 0.005
+    review = body["signal_ranges"]["condition_review"]
+    assert review["wear_line_mm"] == pytest.approx(25.0)
+    assert {entry["case_id"] for entry in review["adopted"]} == {
+        row["case_id"] for row in continuing
+    }
+
+
+def test_quota_change_does_not_alter_adopted_condition(packet, report):
+    baseline = {
+        row["case_id"]: row["condition"]
+        for row in report.body["decisions"]
+        if row["status"] == "condition"
+    }
+    for quota in (0, 3, 70):
+        alternative = plan(packet, capacity=quota).body
+        current = {
+            row["case_id"]: row["condition"]
+            for row in alternative["decisions"]
+            if row["status"] == "condition"
+        }
+        assert current == baseline

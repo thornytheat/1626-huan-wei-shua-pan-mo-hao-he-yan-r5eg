@@ -12,5 +12,6 @@
 - `route_holdout`
 - `road_mix`
 - `spare_recheck`
+- `duty_condition`（换盘线、清扫下限与采用工况）
 
-`GET /api/decisions.csv` 导出本次候选。`POST /api/releases` 接受规划请求的原参数及 `expected_generation`、`run_id`。重试同一个运行标识返回原版本，试图用过期版本登记其他方案返回 409。
+`GET /api/decisions.csv` 导出本次候选；换工况继续出勤的单据把转速、压力、实测支持与预计磨耗写成可读文本。`POST /api/releases` 接受规划请求的原参数及 `expected_generation`、`run_id`。重试同一个运行标识返回原版本，试图用过期版本登记其他方案返回 409。

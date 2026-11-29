@@ -21,6 +21,7 @@ def build_schedule(decisions):
                 "resource_units": row.units,
                 "running_units": cumulative,
                 "instruction": row.next_step,
+                "condition": row.condition,
             }
             for row, cumulative in zip(group, totals)
         ]
@@ -34,6 +35,22 @@ def build_schedule(decisions):
             }
         )
     return lanes
+
+
+def continuing_duty(decisions):
+    """换工况继续出勤的刷盘：写清工况，但不排进换前核验工位。"""
+    return [
+        {
+            "id": row.case_id,
+            "group": row.cohort,
+            "condition": row.condition,
+            "projected_estimate": None
+            if row.condition is None
+            else row.condition["projected_estimate"],
+        }
+        for row in sorted(decisions, key=lambda item: item.case_id)
+        if row.status == "condition"
+    ]
 
 
 def worst_unserved(decisions, limit=6):
@@ -66,5 +83,7 @@ def handover_notes(report, schedule):
         "used_units": sum(row["units"] for row in schedule),
         "manual_backlog": summary["manual"],
         "blocked_by_business": summary["held"],
+        "keeping_condition": summary.get("condition", 0),
         "unserved_high_priority": worst_unserved(report["plan"].decisions),
+        "continuing_duty": continuing_duty(report["plan"].decisions),
     }

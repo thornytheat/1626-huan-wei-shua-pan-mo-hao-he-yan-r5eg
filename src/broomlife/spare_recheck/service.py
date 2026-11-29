@@ -17,7 +17,8 @@ def quota(value: int) -> int:
     return value
 
 
-def allocate(pairs, capacity: int, snapshot=None) -> Allocation:
+def allocate(pairs, capacity: int, snapshot=None, reschedules=None) -> Allocation:
+    reschedules = reschedules or {}
     return allocate_requests(
         [
             project_request(
@@ -26,6 +27,7 @@ def allocate(pairs, capacity: int, snapshot=None) -> Allocation:
                 snapshot + 1 + (card.signal.record.day - snapshot + 11) // 3
                 if snapshot is not None
                 else None,
+                reschedules.get(card.signal.record.case_id),
             )
             for card, gate in pairs
         ],
@@ -52,7 +54,9 @@ def allocate_requests(requests, capacity: int) -> Allocation:
     rows = []
     used = Counter()
     for row in ordered:
-        if row.case_id in issued:
+        if row.status == "condition":
+            rows.append(row)
+        elif row.case_id in issued:
             used[row.resource] += row.units
             rows.append(replace(row, status="allocated", reason="CAPACITY_RESERVED"))
         elif row.status == "candidate":
@@ -69,13 +73,14 @@ def review_capacity(plan: Allocation):
     remaining = plan.capacity - plan.used
     lanes = {}
     for entry in plan.decisions:
-        if entry.status == "deferred":
-            previous = lanes.get(entry.resource)
-            if previous is None or entry.priority > previous["priority"]:
-                lanes[entry.resource] = {
-                    "case_id": entry.case_id,
-                    "reason": entry.reason,
-                    "priority": entry.priority,
-                    "additional_units": max(0, entry.units - remaining),
-                }
+        if entry.status != "deferred":
+            continue
+        previous = lanes.get(entry.resource)
+        if previous is None or entry.priority > previous["priority"]:
+            lanes[entry.resource] = {
+                "case_id": entry.case_id,
+                "reason": entry.reason,
+                "priority": entry.priority,
+                "additional_units": max(0, entry.units - remaining),
+            }
     return {"uncommitted": remaining, "next_case_by_resource": lanes}

@@ -27,6 +27,7 @@ def _arguments():
                     "model",
                     "replay",
                     "shift",
+                    "condition",
                     "resources",
                 ],
             )

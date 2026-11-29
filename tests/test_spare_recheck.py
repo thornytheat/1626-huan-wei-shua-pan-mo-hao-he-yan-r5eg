@@ -98,3 +98,52 @@ def test_zero_capacity_preserves_existing_hard_lock():
         ("A", "deferred"),
         ("B", "held"),
     ]
+
+
+def test_condition_rows_continue_duty_without_spending_capacity():
+    reschedule = type(
+        "R",
+        (),
+        {
+            "applied": True,
+            "reason": "换工况继续出勤，不占换前核验工位",
+            "chosen": type("C", (), {"rpm": 120.0, "downforce": 100.0, "support": 3})(),
+            "floor_rpm": 90.0,
+            "floor_downforce": 80.0,
+            "line": 25.0,
+            "projected_after": 24.5,
+        },
+    )()
+    rows = allocate_requests(
+        [case("A", status="candidate")], 1
+    )
+    assert rows.used == 1
+    card = type(
+        "Card",
+        (),
+        {
+            "signal": type("S", (), {
+                "record": type("Rec", (), {
+                    "case_id": "C",
+                    "group": "one",
+                    "day": 12,
+                    "clock": 40,
+                    "reported": {"rpm": 200.0, "downforce": 120.0, "grit": 5.0,
+                                 "service_at": 90.0, "compatible": 1.0},
+                })(),
+            })(),
+            "estimate": 26.0,
+            "prior": 26.0,
+            "lower": None,
+            "upper": None,
+        },
+    )()
+    gate = type("G", (), {"allowed": True, "reasons": (), "source": "trained"})()
+    from broomlife.spare_recheck.domain import project_request
+
+    request = project_request(card, gate, reschedule=reschedule)
+    assert request.status == "condition" and request.units == 0
+    assert request.condition["rpm"] == 120.0
+    plan = allocate_requests([request], 0)
+    assert plan.used == 0
+    assert [row.status for row in plan.decisions] == ["condition"]

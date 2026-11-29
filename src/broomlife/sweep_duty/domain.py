@@ -22,6 +22,20 @@ def domain_factors(filled: dict[str, float]) -> tuple[float, ...]:
     return values
 
 
+def combined_load(values: tuple[float, ...]) -> float:
+    """把四类派生特征压成单调回归使用的等效负载。
+
+    训练、回放和换工况试算都必须走这一处换算，避免同一工况在不同环节
+    得到不同的负载。
+    """
+    duty, pressure, sand, coarse = values
+    return duty + max(0.0, 0.16 * pressure + 0.10 * sand + 0.04 * coarse)
+
+
+def load_of(filled: dict[str, float]) -> float:
+    return combined_load(domain_factors(filled))
+
+
 def robust_scale(values: list[float]) -> tuple[float, float]:
     center = median(values)
     mad = median([abs(v - center) for v in values])

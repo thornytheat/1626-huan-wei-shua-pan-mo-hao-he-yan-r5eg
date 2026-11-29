@@ -31,3 +31,14 @@ FIELD_BOUNDS = {
     "compatible": (0, 1),
 }
 CRITICAL_FIELDS = frozenset(("compatible", "hours", "service_at"))
+
+# 换盘线与出勤工况
+SHIFT_TICKS = 96  # 每格 15 分钟，第 96 格换班
+TICK_HOURS = 0.25
+WEAR_LINE_MM = 25.0  # 刷盘磨耗换盘线
+WEAR_DECIMALS = 2  # 磨耗按 mm 两位小数回读
+DUTY_FLOOR_QUANTILE = 0.10  # 该路况清扫下限取冻结实测的十分位
+CONDITION_TOLERANCE = 0.10  # 实测支持按该路况配置跨度的十分之一取邻域
+MIN_CONDITION_TOLERANCE = 5.0  # 邻域至少 ±5 rpm / N
+MIN_CONDITION_SUPPORT = 2  # 一个工况组合至少有多少笔冻结实测支持
+CONDITION_REASON_LABEL = "换工况继续出勤，不占换前核验工位"

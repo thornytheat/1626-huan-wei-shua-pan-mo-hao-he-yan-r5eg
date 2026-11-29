@@ -32,6 +32,7 @@ def compile_delivery(
             "manual": states.get("manual", 0),
             "deferred": states.get("deferred", 0),
             "held": states.get("held", 0),
+            "condition": states.get("condition", 0),
             "used": plan.used,
             "capacity": plan.capacity,
             "available": plan.capacity - plan.used,
@@ -78,5 +79,6 @@ def evidence(report: dict, step: str):
         "model": report["model"],
         "replay": report["evaluation"],
         "shift": report["drift"],
+        "condition": report["signal_ranges"]["condition_review"],
         "resources": {"used": report["resource"], "summary": report["summary"]},
     }[step]
